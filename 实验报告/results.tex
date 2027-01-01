@@ -1,0 +1,22 @@
+\begin{table}[H]\centering\small
+\caption{13 个程序的仿真结果}
+\begin{tabular*}{\linewidth}{@{\extracolsep{\fill}}lrrr@{}}\toprule
+程序 & 运行周期数 & 寄存器写入次数 & 内存写入次数\\\midrule
+pipeline & 33&17&4\\
+hazards & 63&19&5\\
+timing & 39&11&2\\
+pipeline50 & 143&62&7\\
+add-1 & 50025&30012&0\\
+add-2 & 30027&20013&0\\
+add-4 & 25029&20015&0\\
+add-8 & 22529&20015&0\\
+floyd & 11282&6767&245\\
+gcd-hardmul & 434&159&4\\
+gcd-softmul & 303&179&4\\
+lfsr & 9026&7013&1\\
+pointer-chasing & 11397&9286&1023\\\midrule
+合计 &160330&113568&1295\\\bottomrule
+\end{tabular*}
+\figurenote{前四项为本地程序，其余来自 ceerRep/mips-asm-test（405412a）。周期从复位结束算到退出。写入次数包含对零寄存器的写入尝试。}
+\end{table}
+

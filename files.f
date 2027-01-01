@@ -1,0 +1,9 @@
++incdir+rtl
+mips_tb.v
+rtl/ArithmeticLogicUnit.v
+rtl/ControllerUnit.v
+rtl/DataMemory.v
+rtl/GeneralPurposeRegisters.v
+rtl/InstructionMemory.v
+rtl/ProgramCounter.v
+rtl/TopLevel.v

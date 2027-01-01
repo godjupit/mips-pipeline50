@@ -1,0 +1,5 @@
+program,cycles,register_writes,memory_writes,result
+pipeline.asm,33,17,4,PASS
+hazards.asm,63,19,5,PASS
+timing.asm,41,11,2,PASS
+pipeline50.asm,143,62,7,PASS

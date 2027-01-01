@@ -1,0 +1,23 @@
+Verilator 5.054 2026-11-01 rev vUNKNOWN-built20261101
+Icarus Verilog version 13.0 (stable) (v13_0)
+Reference: MARS (db)    Benches: trace_tb + mips_tb
+PASS  pipeline.asm              33 cycles   WB    17   MEM     4
+PASS  hazards.asm               63 cycles   WB    19   MEM     5
+PASS  timing.asm                39 cycles   WB    11   MEM     2
+PASS  add-1.asm              50025 cycles   WB 30012   MEM     0
+PASS  add-2.asm              30027 cycles   WB 20013   MEM     0
+PASS  add-4.asm              25029 cycles   WB 20015   MEM     0
+PASS  add-8.asm              22529 cycles   WB 20015   MEM     0
+PASS  floyd.asm              11282 cycles   WB  6767   MEM   245
+PASS  gcd-hardmul.asm          434 cycles   WB   159   MEM     4
+PASS  gcd-softmul.asm          303 cycles   WB   179   MEM     4
+PASS  lfsr.asm                9026 cycles   WB  7013   MEM     1
+PASS  pointer-chasing.asm    11397 cycles   WB  9286   MEM  1023
+PASS  pipeline50.asm           143 cycles   WB    62   MEM     7
+pipeline50.asm，MARS 产生 69 条写入记录。
+实际执行覆盖 50/50 条指令，另测 syscall 1、10。
+MDU 相关等待 37 周期，忙时有 3 条独立写寄存器或存储指令进入 EX。
+通过：写入、整数输出和寄存器及内存终态一致，共 143 个时钟周期。
+Verilator / mips_tb: 13/13 matched MARS
+Full runs: 13/13 passed
+Public random traces: 100 matched  {'step_limit': 76, 'overflow': 20, 'exit': 4}

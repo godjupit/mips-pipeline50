@@ -1,0 +1,14 @@
+program,cycles,register_writes,memory_writes,result
+pipeline.asm,33,17,4,PASS
+hazards.asm,63,19,5,PASS
+timing.asm,39,11,2,PASS
+add-1.asm,50025,30012,0,PASS
+add-2.asm,30027,20013,0,PASS
+add-4.asm,25029,20015,0,PASS
+add-8.asm,22529,20015,0,PASS
+floyd.asm,11282,6767,245,PASS
+gcd-hardmul.asm,434,159,4,PASS
+gcd-softmul.asm,303,179,4,PASS
+lfsr.asm,9026,7013,1,PASS
+pointer-chasing.asm,11397,9286,1023,PASS
+pipeline50.asm,143,62,7,PASS

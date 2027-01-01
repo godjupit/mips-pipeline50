@@ -1,0 +1,24 @@
+\begin{tikzpicture}[x=1mm,y=1mm,>=latex,font=\sffamily\footnotesize,text=deep,
+stage/.style={draw=deep!45,fill=deep!4,minimum width=25mm,minimum height=23mm,align=center,rounded corners=1.2mm},
+pipe/.style={font=\sffamily\scriptsize\bfseries,fill=deep,text=white,rotate=90,minimum width=28mm,minimum height=5mm,inner sep=0pt},
+line/.style={->,thick,deep},fb/.style={->,thick,tealwave}]
+\node[stage] (a) at (0,0) {\textbf{IF}\quad 取指\\[3pt] PC 选择\\指令存储器};
+\node[stage] (b) at (35,0) {\textbf{ID}\quad 译码\\[3pt]寄存器堆\\译码与比较};
+\node[stage] (c) at (70,0) {\textbf{EX}\quad 执行\\[3pt]操作数选择\\ALU 与 MDU};
+\node[stage] (d) at (105,0) {\textbf{MEM}\quad 访存\\[3pt]数据存储器\\截取与扩展};
+\node[stage] (e) at (140,0) {\textbf{WB}\quad 写回\\[3pt]目的寄存器\\写使能与数据};
+\foreach \x/\t/\l/\r in {17.5/IF-ID/a/b,52.5/ID-EX/b/c,87.5/EX-MEM/c/d,122.5/MEM-WB/d/e}{
+\node[pipe] (p\l) at (\x,0) {\t};
+\draw[line] (\l.east)--(p\l.south);
+\draw[line] (p\l.north)--(\r.west);}
+\draw[line] (b.north)--(35,18) -| (a.north);
+\node[fill=white,font=\scriptsize] at (17.5,18) {跳转与分支目标};
+\draw[fb] (pc.east)--(87.5,18) -| (70,11.5);
+\draw[fb] (87.5,18)--(87.5,24) -| (43,11.5);
+\node[fill=white,font=\scriptsize,text=tealwave] at (65,24) {较新的非加载结果};
+\draw[fb] (pd.west)--(122.5,-18) -| (35,-11.5);
+\foreach \x in {70,105}{\draw[fb] (\x,-18)--(\x,-11.5);\fill[tealwave] (\x,-18) circle (.45);}
+\node[below,font=\scriptsize,text=tealwave] at (79,-18) {写回数据旁路至分支比较、执行操作数及存储写端};
+\draw[line] (e.south)--(140,-26) -| (27,-11.5);
+\node[fill=white,font=\scriptsize] at (82,-26) {寄存器堆写回};
+\end{tikzpicture}

@@ -1,0 +1,24 @@
+[OK] Vivado configuration and file paths
+[OK] PipelineCPU-50inst/tb/mips_tb.v
+[OK] Source timescales
+[OK] Found one $readmemh("code.txt", ...) call
+[INFO] Static checks passed. Verify sim_1 and the simulation top in Vivado, then run simulation.
+PASS project, sources_1, sim_1, mips_tb, includes and supplied modules
+Pipeline50/PipelineCPU-50inst/src/MultiplicationDivisionUnit.sv:97: warning: System task ($stop) cannot be synthesized in an always_ff process.
+Pipeline50/PipelineCPU-50inst/src/MultiplicationDivisionUnit.sv:97: warning: System task ($stop) cannot be synthesized in an always_ff process.
+Pipeline50/PipelineCPU-50inst/src/MultiplicationDivisionUnit.sv:97: warning: System task ($stop) cannot be synthesized in an always_ff process.
+Pipeline50/PipelineCPU-50inst/src/MultiplicationDivisionUnit.sv:97: warning: System task ($stop) cannot be synthesized in an always_ff process.
+PASS hazards.asm [19, 5]
+PASS pipeline.asm [17, 4]
+PASS pipeline50.asm [62, 7]
+PASS timing.asm [11, 2]
+PASS add-1.asm [30012, 0]
+PASS add-2.asm [20013, 0]
+PASS add-4.asm [20015, 0]
+PASS add-8.asm [20015, 0]
+PASS floyd.asm [6767, 245]
+PASS gcd-hardmul.asm [159, 4]
+PASS gcd-softmul.asm [179, 4]
+PASS lfsr.asm [7013, 1]
+PASS pointer-chasing.asm [9286, 1023]
+ZIP regression passed: 13

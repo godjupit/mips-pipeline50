@@ -1,0 +1,178 @@
+% !TEX program = xelatex
+\documentclass[lang=cn,a4paper,newtx]{elegantpaper}
+\usepackage{float,tikz,tabularx}
+\definecolor{deep}{HTML}{163956}
+\definecolor{tealwave}{HTML}{00796B}
+\definecolor{amber}{HTML}{E9AC35}
+\newcommand{\wideplot}[3]{\par\smallskip\noindent\begin{minipage}{\textwidth}
+\centering\input{#1.tex}\par\captionof{figure}{#2}
+\figurenote{#3}\end{minipage}\par\vspace{2mm}}
+\definecolor{captionink}{HTML}{4B4B4B}
+\DeclareCaptionFont{reportcaption}{\fontsize{9}{11}\selectfont\color{captionink}}
+\captionsetup{font=reportcaption,labelfont=bf,textfont=normalfont}
+\newcommand{\figurenote}[1]{\par\smallskip{\raggedright\fontsize{8.5}{10.5}\selectfont\color{captionink}#1\par}}
+\title{实验七\quad 50 条指令五级流水线 MIPS CPU 设计}
+\author{\fontsize{12}{15}\selectfont godjupit}
+\date{}
+\IfFontExistsTF{Consolas}
+  {\setmonofont{Consolas}}
+  {\setmonofont{lmmono10-regular.otf}}
+\definecolor{codepaper}{HTML}{F5F7F8}
+\definecolor{codeaccent}{HTML}{496C80}
+\definecolor{codeink}{HTML}{22313A}
+\lstset{
+  language=Verilog,
+  basicstyle=\normalfont\ttfamily\fontsize{9}{11}\selectfont\color{codeink},
+  keywordstyle=\mdseries\color{codeaccent},
+  columns=fullflexible,
+  keepspaces=true,
+  showstringspaces=false,
+  breaklines=true,
+  breakatwhitespace=true,
+  breakindent=1em,
+  frame=l,
+  framerule=0.9pt,
+  rulecolor=\color{codeaccent},
+  backgroundcolor=\color{codepaper},
+  framesep=4pt,
+  xleftmargin=5pt,
+  xrightmargin=4pt,
+  aboveskip=6pt,
+  belowskip=6pt
+}
+\setlength{\emergencystretch}{2em}
+\newcommand{\code}[1]{\mbox{\texttt{#1}}}
+\newcommand{\passcell}[1]{\shortstack[c]{通过\\#1}}
+
+\geometry{left=20mm,right=20mm,top=22mm,bottom=23mm}
+\setlength{\columnsep}{16pt}
+\setlength{\parskip}{0pt}
+\linespread{1.26}
+\setlength{\intextsep}{7pt}
+\renewcommand{\arraystretch}{1.18}
+\makeatletter
+\renewcommand{\subsection}{\@startsection{subsection}{2}{\z@}
+  {8pt}{3pt}{\normalfont\large\bfseries}}
+\def\subsection@cntformat{\thesubsection.\enspace}
+\let\report@seccntformat\@seccntformat
+\renewcommand{\@seccntformat}[1]{%
+  \ifcsname #1@cntformat\endcsname
+    \csname #1@cntformat\endcsname
+  \else
+    \report@seccntformat{#1}%
+  \fi}
+\makeatother
+\begin{document}
+\raggedbottom
+\makeatletter
+{\centering\LARGE\bfseries\@title\par}\vspace{4pt}
+{\centering\@author\par}\vspace{2pt}
+\makeatother
+\section{五级流水线设计}
+这次实验实现了 50 条 MIPS 指令。CPU 还支持两种系统调用，1 号打印整数，10 号结束仿真。
+
+\wideplot{datapath}{五级流水线数据通路}{深色箭头表示各级之间的数据传递、跳转和写回。绿色箭头表示旁路，后面的指令可以提前拿到计算结果。}
+\subsection{一条指令如何执行}
+复位后，PC 从 \code{0x3000} 开始取指。指令存储器共有 1024 个字，每条指令占 4 字节。一般情况下，PC 每拍加 4。遇到分支或跳转，译码级根据指令和寄存器的值决定下一条取指地址。
+
+以 \code{lw \$8, 4(\$9)} 为例，假设寄存器 9 的值是 \code{0x40}。取指级读出指令，译码级读出基址并取出偏移量 4，执行级把两者相加得到 \code{0x44}。访存级读出这个地址里的一个字，最后由写回级写入寄存器 8。
+
+数据存储器共有 2048 个字，按小端方式存放。读字节或半字时，访存级先按地址低位选出需要的部分，再根据指令进行符号扩展或零扩展。这样下一条指令就能直接使用完整的 32 位结果。
+
+\subsection{四组流水线寄存器}
+每两级之间都有一组寄存器，用来保存下一拍还要用的信息。例如，存储指令到达 MEM 时，IF 已经在取后面的指令。此时应从 EX/MEM 读取这条存储指令的 PC，才能把写入记在正确的指令上。
+
+\begin{table}[H]\centering\small
+\caption{各级之间传递的信息}
+\begin{tabularx}{\linewidth}{@{}lXX@{}}\toprule
+寄存器 & 保存的主要内容 & 下一级的用途\\\midrule
+IF/ID & 指令、PC、有效位 & 拆分指令字段，计算分支目标地址\\
+ID/EX & 源寄存器编号和读数、立即数、控制信号 & 选择操作数，执行运算或计算地址\\
+EX/MEM & 运算结果、待写数据、访存宽度和写使能 & 读取数据或更新指定的字节、半字或整字\\
+MEM/WB & 写回值、目的寄存器编号、写使能 & 写寄存器，同时向 ID、EX 和 MEM 转发数据\\\bottomrule
+\end{tabularx}
+\end{table}
+\subsection{分支和延迟槽}
+分支指令在 ID 级判断条件。分支成立时，目标地址为 $PC+4$ 加上符号扩展后左移两位的偏移量。这时 IF 已经取出了分支后面的一条指令。无论分支是否成立，这条指令都会执行一次，这就是延迟槽。因此，\code{jal} 和 \code{jalr} 保存的返回地址是 $PC+8$。
+
+\clearpage
+\section{旁路和停顿控制}
+\subsection{优先使用最新的结果}
+如果前一条指令刚算出结果，后一条指令就要用，直接读寄存器可能读到旧值。旁路把已经算出的结果直接送到需要它的地方。控制器先判断指令是否真的读取这个寄存器。例如，\code{ori} 把结果写入 \code{rt}，而 \code{beq} 要读出 \code{rt} 做比较。只看编号是否相同会让一些指令多等一拍。
+
+下面是执行级选择第一个操作数的代码。先取 ID/EX 中的读数，再检查 MEM/WB，最后检查 EX/MEM。两条旁路都能提供结果时，EX/MEM 中的指令更靠后，所以采用它的值。
+\begin{lstlisting}
+ex_read_data1 = id_ex_read_data1;
+if (wb_reg_write_valid && mem_wb_write_reg_idx == id_ex_rs)
+    ex_read_data1 = mem_wb_data;
+if (mem_write_reg && !ex_mem_mem_read) begin
+    if (ex_mem_write_reg_idx == id_ex_rs)
+        ex_read_data1 = ex_mem_alu_result;
+end
+\end{lstlisting}
+这里要排除两种情况。第一，零寄存器的值始终为 0，写入它的结果不能转发。第二，加载指令在 EX/MEM 中保存的是地址，只有读完内存才能转发实际数据。
+
+\subsection{什么时候需要停顿}
+判断是否要停顿，先看后一条指令在哪一级需要数据。\code{beq} 在 ID 级就要比较，\code{addu} 到 EX 级才做加法。\code{sw} 的两个操作数也有区别，基址在 EX 级计算地址时使用，待写数据到 MEM 级才使用。
+\begin{table}[H]\centering\small
+\caption{相邻指令之间的数据依赖}
+\begin{tabularx}{\linewidth}{@{}lclX@{}}\toprule
+相邻指令 & 使用阶段 & 等待周期 & 原因\\\midrule
+ADDU 后接 BEQ & ID & 1 拍 & 等加法结果进入 EX/MEM，再送回 ID 比较。\\
+LW 后接 BEQ & ID & 2 拍 & 等地址计算和内存读取完成，再送回 ID。\\
+LW 后接 ADDU & EX & 1 拍 & 从 MEM/WB 把加载值送给加法器。\\
+LW 后接 SW（基址） & EX & 1 拍 & 地址计算前就要拿到加载值。\\
+LW 后接 SW（写数据） & MEM & 0 拍 & 可先算地址，下一拍再从写回端取数据。\\\bottomrule
+\end{tabularx}
+\end{table}
+分支和寄存器跳转需要等待时，\code{stall\_jump} 置 1。执行级需要等待加载结果时，\code{stall\_load} 置 1。这两种情况下，PC 和 IF/ID 保持不变，ID/EX 的写入和访存等控制信号清零。原来在 EX 的指令继续向后走，下一拍 EX 空出来，这一拍就是空泡。
+
+\subsection{乘除法器忙时如何处理}
+乘除法器放在 EX 级。乘法需要 5 拍，除法需要 10 拍。启动运算后，普通加法和存储指令仍可继续执行。只有下一条进入 EX 的指令也要使用乘除法器时，才需要停下来等。
+
+这时要把当前指令留在 ID/EX，并把旁路刚送来的值保存下来。否则，等乘除法结束时，提供数据的指令可能早已离开 WB。与此同时，关闭送入 EX/MEM 的写使能，防止同一条指令重复写入。
+
+\subsection{系统调用}
+执行 \code{syscall} 时，译码级从寄存器 2 读取功能号，从寄存器 4 读取要打印的整数。先等前面的写入完成，保证读到最新值。打印整数用不到 HI 和 LO，所以可以在乘除法进行时打印。退出前则要等乘除法完成，再调用 \code{\$finish}。
+
+\clearpage
+\section{仿真测试}
+\subsection{测试方法}
+用课程版 MARS 开启分支延迟槽，生成机器码和参考结果。Icarus Verilog 13.0 和 Verilator 5.054 使用同一份机器码和课程测试台，分别核对寄存器写入、内存写入、整数输出和退出情况。
+
+另外用 Icarus 记录每一拍的信号，检查同一拍内的写入顺序，并在程序结束时核对全部寄存器和数据存储器。下面两幅波形取自 \code{pipeline50.asm} 的同一次仿真，按时钟上升沿前的值绘制。
+
+\subsection{加载指令后紧接加法}
+\code{lb \$14, -1(\$13)} 从地址 \code{0x43} 读取字节 \code{0x80}，紧接着的 \code{addu \$14, \$14, \$9} 要把读出的数加 3。寄存器 13 和 9 的初值分别是 \code{0x44} 和 3。
+\wideplot{load}{LB 后接 ADDU 的仿真波形}{浅色列标出第 29 拍的停顿和第 31 拍的转发。地址和数据均用十六进制表示。}
+第 29 拍，加载指令刚算出地址，加法指令还拿不到数据，因而停一拍。第 30 拍，\code{id\_ex\_pc} 虽然仍显示 \code{3068}，但 \code{id\_ex\_mem\_read} 已清零，说明 EX 中是空泡，加载没有重复执行。
+
+第 31 拍，写回数据和加法器的第一个输入都是 \code{FFFFFF80}，即 $-128$。第 33 拍写回 \code{FFFFFF83}，即 $-125$，与 $-128+3$ 的结果一致。
+
+\subsection{乘法和读取 LO}
+\code{mult \$8, \$9} 计算 $-24\times 3$。后面先执行一条加法和一条存储，再用 \code{mflo \$21} 读取乘积低位。
+\wideplot{mult}{MULT、ADDI、SW 和 MFLO 的仿真波形}{浅色区间为 MFLO 等待的 3 拍。判断是否写入时，要同时看数据和写使能。}
+第 43 拍启动乘法。第 44、45 拍，加法和存储先后进入 EX。第 46 拍，\code{mflo} 开始等待，前面的存储仍然把 2 写到地址 \code{0x4c}。第 47、48 拍写使能为 0，存储只执行了一次。
+
+第 49 拍忙信号降为 0，\code{mflo} 读到 \code{FFFFFFB8}。第 51 拍寄存器 21 写入这个值，即 $-72$。乘除法器忙了 5 拍，其中 2 拍用来执行独立指令，所以流水线只停了 3 拍。
+
+\clearpage
+\section{测试结果与分析}
+\subsection{完整程序测试}
+4 个本地程序和 9 个课程公开程序在两个仿真器上全部通过。综合程序 \code{pipeline50.asm} 运行了 143 拍，实际执行了全部 50 种指令及两种系统调用。62 次寄存器写入和 7 次内存写入均与 MARS 一致。
+\input{results.tex}
+\subsection{分支、访存和系统调用}
+\textbf{分支等待。}在 \code{timing.asm} 中，第一条 \code{beq} 要比较上一条加法的结果。第 5 拍它停在 ID，第 6 拍拿到 10，继续执行。第二条 \code{beq} 要读的是加载结果，第 9、10 拍都在等待，第 11 拍才完成比较。两条分支分别停了 1 拍和 2 拍，与设计一致。
+
+\textbf{字节写入。}综合程序先向地址 \code{0x40} 写入 \code{0x80ff7fab}，再用 \code{sb} 把 \code{0x80} 写到 \code{0x41}。下面两条日志显示，只有从低位数起的第二个字节从 \code{7f} 变成了 \code{80}，其他三个字节保持不变。
+\begin{lstlisting}
+@0x00003064: *0x00000040 = 0x80ff7fab
+@0x00003074: *0x00000040 = 0x80ff80ab
+\end{lstlisting}
+\textbf{整数打印。}在 \code{timing.asm} 中，第 20 拍启动除法，第 22 拍打印 11。等除法结束后，第 34 拍打印商 2，第 39 拍退出。允许打印和除法同时进行后，这个程序从 41 拍缩短到 39 拍。综合程序的运行时间仍为 143 拍。
+
+\subsection{随机测试和提交包复测}
+公开的 100 组随机测试中，4 组正常退出，76 组达到步数上限，20 组发生算术溢出。已有的写入记录都能对上。后 96 组只比较了参考程序停止前的记录，无法判断之后的执行结果。
+
+提交包通过了课程提供的 \code{check.py} 检查。解压后，按工程文件列出的源码重新编译，用 Icarus 重跑 13 个程序，结果全部通过。综合程序依次打印 $-5$ 和 11，最后在地址 \code{0x317c} 退出。本次完成了本地仿真，尚未在 Vivado 或 VCS 上验收。
+\end{document}
